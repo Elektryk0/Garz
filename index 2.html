@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Garaż – symulator tuningu</title>
+<meta name="theme-color" content="#1c1f24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garaż">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" id="icon" href="">
+<link rel="manifest" id="manifest" href="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e7e5e0;--ink:#1c1f24;--card:#f6f5f2;--line:#c9c6bf;--acc:#1f4fd8;--acc-ink:#fff;--tag:#f2c200;--mut:#5d6168}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--ink:#ecebe7;--card:#1f2227;--line:#363a41;--acc:#6f95ff;--acc-ink:#0d1220;--mut:#9ea3ab}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto;padding:0 14px}
+h1{font:700 30px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.5px;margin:18px 0 12px}
+h1 i{display:inline-block;width:34px;height:6px;background:var(--tag);margin-left:8px;vertical-align:middle;transform:skewX(-30deg)}
+h2{font:700 19px 'Barlow Condensed','Arial Narrow',sans-serif;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+form{display:flex;gap:8px}
+input[type=search]{flex:1;min-width:0;font:inherit;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.buy{background:var(--tag);color:#1c1f24}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.status{color:var(--mut);font-size:14px;margin:8px 0 0;min-height:20px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}
+.thumbs img{height:64px;width:96px;object-fit:cover;border-radius:8px;border:2px solid transparent;flex:none;cursor:pointer}
+.thumbs img.on{border-color:var(--acc)}
+#stage{position:relative;width:100%;background:#d9d7d1;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;min-height:140px}
+#stage>img{display:block;width:100%;height:auto;pointer-events:none}
+.part{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+.part svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
+.part.sel{outline:2px dashed var(--tag);outline-offset:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.row{display:grid;grid-template-columns:78px 1fr;gap:6px 10px;align-items:center;margin:8px 0}
+.row input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.row input[type=color]{width:44px;height:36px;border:0;padding:0;background:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.acts>*{flex:1 1 130px}
+.empty{color:var(--mut);font-size:14px}
+.list .item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.list .item:first-child{border-top:0}
+.list .nm{flex:1;font-weight:600}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Garaż<i></i></h1>
+
+<section>
+  <h2>Znajdź pojazd</h2>
+  <form id="f"><input type="search" id="q" placeholder="np. Ford Fiesta" aria-label="Model pojazdu" autocomplete="off" enterkeyhint="search"><button>Szukaj</button></form>
+  <div class="status" id="st" role="status">Wpisz markę i model albo wgraj własne zdjęcie.</div>
+  <div class="thumbs" id="th"></div>
+  <label class="btn ghost" style="margin-top:6px">Wgraj własne zdjęcie<input type="file" id="up" accept="image/*" hidden></label>
+</section>
+
+<section>
+  <div id="stage"><img id="car" alt="Zdjęcie pojazdu"></div>
+  <p class="note">Przeciągnij część palcem, aby ustawić ją na aucie.</p>
+</section>
+
+<section>
+  <h2>Dodaj modyfikację</h2>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section id="edit" hidden>
+  <h2 id="etitle">Edycja</h2>
+  <div class="row"><label for="sz">Rozmiar</label><input type="range" id="sz" min="5" max="100" value="30"></div>
+  <div class="row"><label for="rt">Obrót</label><input type="range" id="rt" min="-30" max="30" value="0"></div>
+  <div class="row"><label for="cl">Kolor</label><input type="color" id="cl" value="#111111"></div>
+  <div class="acts"><button class="ghost" id="fl">Odbij poziomo</button><button class="ghost" id="rm">Usuń część</button></div>
+</section>
+
+<section>
+  <h2>Zakupy</h2>
+  <div class="list" id="list"><div class="empty">Dodaj część, aby wyszukać ją na AliExpress.</div></div>
+  <p class="note">Przycisk otwiera wyniki AliExpress posortowane od najniższej ceny. Ceny i dostępność sprawdź na stronie sprzedawcy.</p>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const PARTS={
+  front:{name:'Przedni spoiler',kw:'front lip spoiler splitter',x:50,y:84,w:40,
+    svg:'<svg viewBox="0 0 100 16"><path d="M2 3 L98 3 L92 13 Q50 16 8 13 Z" fill="currentColor"/></svg>'},
+  rear:{name:'Tylny spoiler',kw:'rear trunk spoiler wing',x:50,y:30,w:34,
+    svg:'<svg viewBox="0 0 100 26"><path d="M2 4 L98 4 L96 12 L4 12 Z" fill="currentColor"/><rect x="18" y="12" width="6" height="12" fill="currentColor"/><rect x="76" y="12" width="6" height="12" fill="currentColor"/></svg>'},
+  skirt:{name:'Progi boczne',kw:'side skirts extension',x:50,y:78,w:50,
+    svg:'<svg viewBox="0 0 100 10"><path d="M0 2 L100 2 L96 9 L4 9 Z" fill="currentColor"/></svg>'},
+  roof:{name:'Dachowy spoiler',kw:'roof spoiler rear window',x:50,y:20,w:24,
+    svg:'<svg viewBox="0 0 100 18"><path d="M0 2 L100 2 L94 16 L6 16 Z" fill="currentColor"/></svg>'}
+};
+let parts=[],sel=null,model='',uid=0;
+const stage=$('#stage'),car=$('#car');
+
+// zastępcza sylwetka auta (gdy brak zdjęcia)
+const FALLBACK='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect width="400" height="200" fill="#d9d7d1"/><path d="M40 140 L50 108 Q60 96 100 92 L140 66 Q150 60 190 60 L250 60 Q280 62 300 90 L350 100 Q372 106 372 130 L372 142 L40 142Z" fill="#8a8f98"/><circle cx="110" cy="146" r="24" fill="#2b2e33"/><circle cx="300" cy="146" r="24" fill="#2b2e33"/><circle cx="110" cy="146" r="10" fill="#aaa"/><circle cx="300" cy="146" r="10" fill="#aaa"/></svg>');
+car.src=FALLBACK;
+
+// wyszukiwarka zdjęć (Wikimedia Commons)
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const q=$('#q').value.trim(); if(!q)return;
+  model=q; $('#st').textContent='Szukam…'; $('#th').innerHTML='';
+  try{
+    const u='https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch='+encodeURIComponent(q+' car')+'&prop=imageinfo&iiprop=url|mime&iiurlwidth=900';
+    const d=await (await fetch(u)).json();
+    const imgs=Object.values(d.query?.pages||{}).map(p=>p.imageinfo?.[0]).filter(i=>i&&/^image\/(jpeg|png)$/.test(i.mime)&&i.thumburl).slice(0,8);
+    if(!imgs.length){$('#st').textContent='Brak zdjęć dla „'+q+'". Spróbuj innej nazwy lub wgraj własne zdjęcie.';return}
+    imgs.forEach((i,n)=>{const t=new Image();t.src=i.thumburl;t.alt='Wariant '+(n+1);t.loading='lazy';
+      t.onclick=()=>{setImg(i.thumburl);[...$('#th').children].forEach(c=>c.classList.remove('on'));t.classList.add('on')};
+      $('#th').append(t)});
+    setImg(imgs[0].thumburl);$('#th').firstChild.classList.add('on');
+    $('#st').textContent='Wybierz zdjęcie z boku pojazdu — najlepiej pasuje widok z profilu.';
+  }catch(err){$('#st').textContent='Brak połączenia z wyszukiwarką. Sprawdź internet albo wgraj zdjęcie.'}
+  renderList();
+});
+function setImg(src){car.src=src}
+$('#up').onchange=e=>{const f=e.target.files[0];if(f){setImg(URL.createObjectURL(f));$('#st').textContent='Użyto własnego zdjęcia.';if(!model){model=$('#q').value.trim();renderList()}}};
+
+// część: dodawanie / rysowanie
+function mount(p){
+  const el=document.createElement('div');el.className='part';el.innerHTML=PARTS[p.type].svg;p.el=el;stage.append(el);paint(p);
+  el.addEventListener('pointerdown',e=>{select(p);const r=stage.getBoundingClientRect();el.setPointerCapture(e.pointerId);
+    const ox=e.clientX-(p.x/100*r.width),oy=e.clientY-(p.y/100*r.height);el.style.cursor='grabbing';
+    el.onpointermove=ev=>{p.x=clamp((ev.clientX-ox)/r.width*100);p.y=clamp((ev.clientY-oy)/r.height*100);paint(p)};
+    el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;el.style.cursor='grab'}});
+}
+const clamp=v=>Math.max(0,Math.min(100,v));
+function paint(p){const s=p.el.style;s.left=p.x+'%';s.top=p.y+'%';s.width=p.w+'%';s.color=p.color;
+  s.transform=`translate(-50%,-50%) rotate(${p.rot}deg) scaleX(${p.flip?-1:1})`}
+function add(type){const d=PARTS[type];const p={id:++uid,type,x:d.x,y:d.y,w:d.w,rot:0,flip:false,color:'#111111'};parts.push(p);mount(p);select(p);renderList()}
+function select(p){sel=p;parts.forEach(o=>o.el.classList.toggle('sel',o===p));
+  $('#edit').hidden=!p;if(!p)return;$('#etitle').textContent='Edycja: '+PARTS[p.type].name;
+  $('#sz').value=p.w;$('#rt').value=p.rot;$('#cl').value=p.color}
+$('#sz').oninput=e=>{if(sel){sel.w=+e.target.value;paint(sel)}};
+$('#rt').oninput=e=>{if(sel){sel.rot=+e.target.value;paint(sel)}};
+$('#cl').oninput=e=>{if(sel){sel.color=e.target.value;paint(sel)}};
+$('#fl').onclick=()=>{if(sel){sel.flip=!sel.flip;paint(sel)}};
+$('#rm').onclick=()=>remove(sel);
+function remove(p){if(!p)return;p.el.remove();parts=parts.filter(o=>o!==p);select(parts.at(-1)||null);renderList()}
+stage.addEventListener('pointerdown',e=>{if(e.target===stage||e.target===car)select(null)});
+
+Object.entries(PARTS).forEach(([k,v])=>{const b=document.createElement('button');b.className='ghost';b.textContent='+ '+v.name;b.onclick=()=>add(k);$('#chips').append(b)});
+
+// AliExpress: wyniki posortowane od najniższej ceny
+function aliUrl(type){
+  const q=[model||$('#q').value.trim(),PARTS[type].kw].filter(Boolean).join(' ');
+  return 'https://www.aliexpress.com/wholesale?SearchText='+encodeURIComponent(q)+'&SortType=price_asc';
+}
+function renderList(){
+  const L=$('#list');
+  if(!parts.length){L.innerHTML='<div class="empty">Dodaj część, aby wyszukać ją na AliExpress.</div>';return}
+  L.innerHTML='';
+  parts.forEach(p=>{
+    const r=document.createElement('div');r.className='item';
+    r.innerHTML='<span class="nm"></span>';r.firstChild.textContent=PARTS[p.type].name;
+    const a=document.createElement('a');a.className='btn buy';a.textContent='Najtańsza na AliExpress';
+    a.href=aliUrl(p.type);a.target='_blank';a.rel='noopener noreferrer';
+    r.append(a);L.append(r);
+  });
+}
+$('#q').addEventListener('input',()=>{if(!model)renderList()});
+
+// ikona i manifest generowane w locie (jeden plik, bez dodatkowych zasobów)
+(function(){
+  const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+  x.fillStyle='#1c1f24';x.fillRect(0,0,192,192);x.fillStyle='#f2c200';
+  x.beginPath();x.moveTo(34,112);x.lineTo(40,88);x.lineTo(78,82);x.lineTo(98,62);x.lineTo(138,64);x.lineTo(160,92);x.lineTo(160,112);x.closePath();x.fill();
+  x.fillStyle='#ecebe7';[[64,116],[128,116]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,16,0,7);x.fill()});
+  x.fillStyle='#1f4fd8';x.fillRect(120,56,40,8);
+  const url=c.toDataURL('image/png');$('#icon').href=url;
+  try{const m={name:'Garaż – symulator tuningu',short_name:'Garaż',display:'standalone',background_color:'#1c1f24',theme_color:'#1c1f24',start_url:location.href,icons:[{src:url,sizes:'192x192',type:'image/png'}]};
+  $('#manifest').href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}))}catch(e){}
+})();
+</script>
+</body>
+</html>
